@@ -1,10 +1,10 @@
-using Chatbot.Core;
+﻿using Chatbot.Core;
 
 namespace Chatbot.Tests;
 
 /// <summary>
 /// Gerçek Ollama'ya karşı çalışan uçtan uca test. Ollama yoksa: yerelde atlanır (skip),
-/// OLLAMA_ZORUNLU=1 ise (CI) başarısız olur.
+/// OLLAMA_ZORUNLU=1 ise (CI) başarısız olur; böylece CI'da test sessizce atlanıp yeşil görünmez.
 /// </summary>
 [Trait("Kategori", "E2E")]
 public class OllamaE2ETestleri
@@ -12,6 +12,10 @@ public class OllamaE2ETestleri
     [OllamaFact]
     public async Task Tek_mesaja_bos_olmayan_cevap_gelir()
     {
+        if (OllamaFactAttribute.Zorunlu())
+            Assert.True(OllamaFactAttribute.OllamaAyakta(),
+                "OLLAMA_ZORUNLU=1 ama Ollama'ya http://localhost:11434 adresinden ulaşılamadı.");
+
         using var http = new HttpClient();
         var servis = new ChatServisi(http, zamanAsimi: TimeSpan.FromMinutes(5));
 
@@ -22,21 +26,21 @@ public class OllamaE2ETestleri
     }
 }
 
-/// <summary>Ollama erişilemiyorsa testi atlar; OLLAMA_ZORUNLU=1 ise atlamak yerine başarısız eder.</summary>
+/// <summary>
+/// Ollama erişilemiyorsa testi atlar. OLLAMA_ZORUNLU=1 ise atlamaz: test çalışır ve
+/// içindeki kontrol yüzünden başarısız olur.
+/// </summary>
 public sealed class OllamaFactAttribute : FactAttribute
 {
     public OllamaFactAttribute()
     {
-        if (OllamaAyakta()) return;
-
-        if (Environment.GetEnvironmentVariable("OLLAMA_ZORUNLU") == "1")
-            throw new InvalidOperationException(
-                "OLLAMA_ZORUNLU=1 ama Ollama'ya http://localhost:11434 adresinden ulaşılamadı.");
-
-        Skip = "Ollama çalışmıyor (yerelde atlandı).";
+        if (!Zorunlu() && !OllamaAyakta())
+            Skip = "Ollama çalışmıyor (yerelde atlandı).";
     }
 
-    private static bool OllamaAyakta()
+    public static bool Zorunlu() => Environment.GetEnvironmentVariable("OLLAMA_ZORUNLU") == "1";
+
+    public static bool OllamaAyakta()
     {
         try
         {
