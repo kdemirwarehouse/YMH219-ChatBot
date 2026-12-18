@@ -1,0 +1,51 @@
+using Chatbot.Core;
+
+namespace Chatbot.Tests;
+
+/// <summary>
+/// Gerçek Ollama'ya karşı çalışan uçtan uca test. Ollama yoksa: yerelde atlanır (skip),
+/// OLLAMA_ZORUNLU=1 ise (CI) başarısız olur.
+/// </summary>
+[Trait("Kategori", "E2E")]
+public class OllamaE2ETestleri
+{
+    [OllamaFact]
+    public async Task Tek_mesaja_bos_olmayan_cevap_gelir()
+    {
+        using var http = new HttpClient();
+        var servis = new ChatServisi(http, zamanAsimi: TimeSpan.FromMinutes(5));
+
+        var cevap = await servis.MesajGonderAsync("Merhaba, tek kelimeyle cevap ver.");
+
+        Assert.False(string.IsNullOrWhiteSpace(cevap));
+        Assert.Equal(2, servis.Gecmis.Count);
+    }
+}
+
+/// <summary>Ollama erişilemiyorsa testi atlar; OLLAMA_ZORUNLU=1 ise atlamak yerine başarısız eder.</summary>
+public sealed class OllamaFactAttribute : FactAttribute
+{
+    public OllamaFactAttribute()
+    {
+        if (OllamaAyakta()) return;
+
+        if (Environment.GetEnvironmentVariable("OLLAMA_ZORUNLU") == "1")
+            throw new InvalidOperationException(
+                "OLLAMA_ZORUNLU=1 ama Ollama'ya http://localhost:11434 adresinden ulaşılamadı.");
+
+        Skip = "Ollama çalışmıyor (yerelde atlandı).";
+    }
+
+    private static bool OllamaAyakta()
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+            return http.GetAsync("http://localhost:11434/api/tags").GetAwaiter().GetResult().IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}
