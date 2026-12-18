@@ -14,7 +14,7 @@ public sealed class ChatServisi
     public static readonly Uri VarsayilanAdres = new("http://localhost:11434/api/chat");
 
     private readonly HttpClient http;
-    private readonly string model;
+    private string model;
     private readonly Uri adres;
     private readonly TimeSpan zamanAsimi;
     private readonly double? sicaklik;
@@ -30,6 +30,15 @@ public sealed class ChatServisi
         this.zamanAsimi = zamanAsimi ?? TimeSpan.FromSeconds(120);
         this.sicaklik = sicaklik;
         SistemTalimati = sistemTalimati;
+    }
+
+    /// <summary>Kullanılan model. Konuşma sürerken değiştirilebilir; geçmiş korunur.</summary>
+    public string Model
+    {
+        get => model;
+        set => model = string.IsNullOrWhiteSpace(value)
+            ? throw new ArgumentException("Model adı boş olamaz.", nameof(value))
+            : value;
     }
 
     /// <summary>Geçmişin salt-okunur görünümü.</summary>
