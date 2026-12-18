@@ -2,15 +2,110 @@
 
 # YMH219 Chatbot
 
-Yerel Ollama'ya (`http://localhost:11434/api/chat`, varsayılan model `llama3.2:3b`) bağlanan, konuşma geçmişini tutarak bağlamı koruyan C# (.NET 10, Windows Forms) sohbet botu.
+Bilgisayarda yerel çalışan bir yapay zekâ modeline (Ollama) bağlanan, konuşma geçmişini tutarak önceki mesajları hatırlayan bir sohbet botu. C# (.NET 10) ve Windows Forms ile yazıldı. Hiçbir bulut servisi, hesap veya API anahtarı gerekmez.
 
-- `src/Chatbot.Core`: sohbet mantığı (UI'dan bağımsız)
-- `src/Chatbot.WinForms`: Windows Forms arayüzü
-- `tests/Chatbot.Tests`: xUnit testleri (`Kategori=Verify` ve `Kategori=E2E`)
+**Öğrenci:** Abdulkadir Demir, 240541007
 
-## Test
+## İçindekiler
+- [Teknolojiler](#teknolojiler)
+- [Model tercihi](#model-tercihi)
+- [Kurulum ve çalıştırma](#kurulum-ve-çalıştırma)
+- [Temel özellikler](#temel-özellikler)
+- [Proje yapısı](#proje-yapısı)
+- [Ekran görüntüleri](#ekran-görüntüleri)
+- [Bilinen sınırlamalar](#bilinen-sınırlamalar)
+
+## Teknolojiler
+
+| Teknoloji | Ne için kullanıldı |
+|---|---|
+| C# / .NET 10 | Ana dil ve çalışma ortamı |
+| Windows Forms | Masaüstü arayüz |
+| `HttpClient` | Ollama'ya HTTP POST/GET istekleri (.NET ile birlikte gelir) |
+| `System.Text.Json` | İsteği JSON'a çevirme, cevabı okuma, sohbeti dosyaya kaydetme (.NET ile birlikte gelir) |
+| `async` / `await` | Arayüzü dondurmadan ağ isteği beklemek |
+| xUnit | Test çerçevesi |
+| GitHub Actions | Otomatik derleme ve test (CI) |
+
+**NuGet paketleri:** Uygulama kodu (`Chatbot.Core`, `Chatbot.WinForms`) ek bir NuGet paketi kullanmaz; HTTP ve JSON işleri .NET'in kendi kütüphaneleriyle yapılır. Yalnızca test projesinde şunlar vardır:
+
+- `xunit` 2.9.3
+- `xunit.runner.visualstudio` 3.1.4
+- `Microsoft.NET.Test.Sdk` 17.14.1
+- `coverlet.collector` 6.0.4
+
+## Model tercihi
+
+**Yerel Ollama, varsayılan model `llama3.2:3b`.** Neden:
+
+- **Ücretsiz ve anahtarsız:** Bulut API'si gibi hesap, kredi kartı veya gizli anahtar gerekmez.
+- **Gizlilik:** Yazılanlar bilgisayardan dışarı çıkmaz.
+- **Çevrimdışı çalışır:** Model bir kez indirildikten sonra internet gerekmez.
+- **Küçük ve hızlı:** ~2 GB'lık 3 milyar parametreli model, ekran kartı olmayan bir bilgisayarda bile makul sürede cevap verir.
+- **Test edilebilir:** Aynı servis CI ortamında (GitHub Actions) da kurulup gerçek modelle denenebilir.
+
+Arayüzdeki **Model** listesinden Ollama'da yüklü başka modeller de seçilebilir.
+
+## Kurulum ve çalıştırma
+
+**Gereksinimler:** Windows, [.NET 10 SDK](https://dotnet.microsoft.com/download), [Ollama](https://ollama.com/download).
+
+1. **Ollama'yı kur:** https://ollama.com/download adresinden Windows kurulumunu indirip çalıştır. Kurulumdan sonra Ollama arka planda çalışır (sistem tepsisinde simgesi görünür).
+2. **Modeli indir:**
+   ```
+   ollama pull llama3.2:3b
+   ```
+3. **Ollama'nın çalıştığını kontrol et:** Tarayıcıda `http://localhost:11434` adresi "Ollama is running" yazmalı. Çalışmıyorsa `ollama serve` komutunu ayrı bir terminalde başlat.
+4. **Projeyi indir ve çalıştır:**
+   ```
+   git clone https://github.com/kdemirwarehouse/YMH219-ChatBot.git
+   cd YMH219-ChatBot
+   dotnet run --project src/Chatbot.WinForms
+   ```
+   Visual Studio ile de açılabilir: `YMH219-Chatbot.slnx` dosyasını aç, başlangıç projesi olarak `Chatbot.WinForms`'u seç, **F5**.
+5. **Testleri çalıştır:**
+   ```
+   dotnet test --filter "Kategori!=E2E"   # Verify: sahte HTTP ile, Ollama gerekmez
+   dotnet test --filter "Kategori=E2E"    # E2E: gerçek Ollama gerekir
+   ```
+   Ollama kapalıyken E2E testleri atlanır (skip). `OLLAMA_ZORUNLU=1` ortam değişkeni varsa (CI'da olduğu gibi) atlanmaz, başarısız olur.
+
+## Temel özellikler
+
+- **Bağlamı koruyan sohbet:** Her mesajda önceki konuşmanın tamamı modele gönderilir; bot "az önce ne dedim" sorusuna cevap verebilir.
+- **Arayüz donmaz:** Gönderim `async/await` ile yapılır. İstek sürerken kutu ve düğmeler pasif olur, "Bot yazıyor..." görünür.
+- **Enter gönderir, Shift+Enter alt satıra geçer.** Boş mesaj gönderilmez.
+- **Anlaşılır hata mesajları:** Ollama kapalıysa, zaman aşımı olursa, HTTP hatası veya bozuk cevap gelirse Türkçe bir uyarı gösterilir; uygulama çökmez. Hata olunca gönderilemeyen mesaj geçmişte yarım kalmaz ve kutuya geri konur.
+- **Sistem talimatı:** Botun rolü belirlenir (varsayılan: Nesne Tabanlı Programlama dersi asistanı). Arayüzden değiştirilebilir, geçmiş temizlenince korunur.
+- **Model seçimi:** Yüklü modeller `GET /api/tags` ile listelenir. Liste alınamazsa varsayılan model kullanılır.
+- **Geçmişi temizle:** Düğme veya `/temizle` komutu.
+- **Kaydet / Yükle:** Sohbet JSON dosyasına kaydedilir ve geri yüklenir. Bozuk dosya anlaşılır bir hatayla reddedilir, mevcut sohbet bozulmaz.
+- **Otomatik test ve CI:** Sahte `HttpMessageHandler` ile Verify testleri, gerçek Ollama ile E2E testleri; her PR'da GitHub Actions çalıştırır.
+
+## Proje yapısı
 
 ```
-dotnet test --filter "Kategori!=E2E"   # sahte HTTP ile, Ollama gerekmez
-dotnet test --filter "Kategori=E2E"    # gerçek Ollama gerekir (yoksa atlanır; OLLAMA_ZORUNLU=1 ise hata verir)
+src/Chatbot.Core/       Sohbet mantığı (arayüzden bağımsız)
+  ChatServisi.cs          Geçmiş, istek gönderme, hata yönetimi
+  ModelListesiServisi.cs  Yüklü modelleri listeleme
+  SohbetDosyasi.cs        JSON'a kaydet / yükle
+  Mesaj.cs                Tek bir mesaj (role, content)
+  ChatServisiHatasi.cs    Tek tip özel istisna
+src/Chatbot.WinForms/   Arayüz (ince katman, mantık içermez)
+tests/Chatbot.Tests/    xUnit testleri (Verify + E2E)
+.github/workflows/      CI (Verify ve E2E işleri)
 ```
+
+## Ekran görüntüleri
+
+_Eklenecek._
+
+## Bilinen sınırlamalar
+
+- **Uzun sohbette geçmiş büyür:** Her istekte konuşmanın tamamı gönderildiği için sohbet uzadıkça cevaplar yavaşlar ve sonunda modelin bağlam sınırına yaklaşılır. Eski mesajları kırpma veya özetleme yapılmadı.
+- **Cevaplar akış (stream) olarak gelmez:** Cevap tamamen üretildikten sonra tek seferde görünür. Uzun cevaplarda bu bekleme fark edilir.
+- **Tek sohbet:** Aynı anda tek bir konuşma tutulur; birden fazla sohbet sekmesi yok.
+- **Küçük model:** `llama3.2:3b` Türkçede ara sıra hata yapabilir veya bağlamı kaçırabilir. Cevaplar her seferinde aynı olmaz.
+- **İptal düğmesi yok:** Başlayan bir istek, 120 saniyelik zaman aşımına veya cevaba kadar sürer (pencere kapatılırsa iptal edilir).
+- **Kayıt dosyası model adını saklamaz:** Yüklenen sohbet, o an seçili modelle devam eder.
+- **Yalnızca Windows:** Arayüz Windows Forms olduğu için Linux/macOS'ta çalışmaz (çekirdek ve testler çalışır).
