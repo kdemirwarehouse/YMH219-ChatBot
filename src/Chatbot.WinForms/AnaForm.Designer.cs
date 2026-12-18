@@ -22,6 +22,7 @@ partial class AnaForm
         lblDurum = new Label();
         txtMesaj = new TextBox();
         btnGonder = new Button();
+        btnDurdur = new Button();
         pnlUst = new FlowLayoutPanel();
         lblModel = new Label();
         cmbModel = new ComboBox();
@@ -68,6 +69,16 @@ partial class AnaForm
         btnGonder.Text = "Gönder";
         btnGonder.UseVisualStyleBackColor = true;
         btnGonder.Click += btnGonder_Click;
+        //
+        // btnDurdur
+        //
+        btnDurdur.Dock = DockStyle.Bottom;
+        btnDurdur.Height = 34;
+        btnDurdur.Name = "btnDurdur";
+        btnDurdur.Text = "Durdur";
+        btnDurdur.UseVisualStyleBackColor = true;
+        btnDurdur.Visible = false;
+        btnDurdur.Click += btnDurdur_Click;
         //
         // pnlUst
         //
@@ -140,6 +151,7 @@ partial class AnaForm
         Controls.Add(lblDurum);
         Controls.Add(txtMesaj);
         Controls.Add(btnGonder);
+        Controls.Add(btnDurdur);
         Controls.Add(pnlUst);
         MinimumSize = new Size(360, 320);
         Name = "AnaForm";
@@ -158,6 +170,7 @@ partial class AnaForm
     private Label lblDurum = null!;
     private TextBox txtMesaj = null!;
     private Button btnGonder = null!;
+    private Button btnDurdur = null!;
     private FlowLayoutPanel pnlUst = null!;
     private Label lblModel = null!;
     private ComboBox cmbModel = null!;

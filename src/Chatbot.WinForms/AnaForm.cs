@@ -12,6 +12,7 @@ public partial class AnaForm : Form
     private readonly ModelListesiServisi modelListesi;
     private readonly CancellationTokenSource kapanisIptali = new();
     private bool mesgul;
+    private CancellationTokenSource? istekIptali; // o anki isteği 'Durdur' ile iptal etmek için
 
     public AnaForm(ChatServisi servis, ModelListesiServisi modelListesi)
     {
@@ -169,38 +170,59 @@ public partial class AnaForm : Form
         MesajEkle("Sen", metin, Color.RoyalBlue);
         txtMesaj.Clear();
 
+        // Form kapanınca da, Durdur'a basılınca da bu istek iptal edilir.
+        using var iptal = CancellationTokenSource.CreateLinkedTokenSource(kapanisIptali.Token);
+        istekIptali = iptal;
         try
         {
-            // await'e gelince bu metot durur ve kontrol arayüz iş parçacığına (UI thread) döner;
-            // pencere çizilmeye ve tepki vermeye devam eder. Cevap gelince metot kaldığı yerden sürer.
-            var cevap = await servis.MesajGonderAsync(metin, kapanisIptali.Token);
-            MesajEkle("Bot", cevap, Color.SeaGreen);
+            // Progress<T>, Report'u arayüz iş parçacığına (UI thread) taşır; parçalar geldikçe
+            // doğrudan sohbet alanına yazabiliriz.
+            BotCevabiBaslat();
+            var ilerleme = new Progress<string>(BotCevabinaEkle);
+
+            // await'e gelince bu metot durur ve kontrol arayüz iş parçacığına döner; pencere çizilmeye
+            // ve tepki vermeye devam eder. Cevap parça parça gelir, bitince metot kaldığı yerden sürer.
+            await servis.MesajGonderAkisliAsync(metin, ilerleme, iptal.Token);
+            BotCevabiBitir();
         }
         catch (ChatServisiHatasi ex)
         {
+            BotCevabiBitir();
             HataGoster(ex.Message);
             txtMesaj.Text = metin; // servis mesajı geçmişten geri aldı; kullanıcı tekrar deneyebilsin
         }
         catch (OperationCanceledException)
         {
-            // form kapanırken iptal edildi; yapılacak bir şey yok
+            // Durdur'a basıldı (ya da form kapanıyor). Servis bu mesajı geçmişten geri aldı.
+            if (!IsDisposed)
+            {
+                BotCevabiBitir();
+                HataGoster("Durduruldu. Bu mesaj geçmişe eklenmedi.");
+                txtMesaj.Text = metin;
+            }
         }
         catch (Exception ex)
         {
+            BotCevabiBitir();
             HataGoster($"Beklenmeyen bir hata oluştu: {ex.Message}");
             txtMesaj.Text = metin;
         }
         finally
         {
+            istekIptali = null;
             if (!IsDisposed)
                 MesgulYap(false);
         }
     }
 
+    private void btnDurdur_Click(object? sender, EventArgs e) => istekIptali?.Cancel();
+
     private void MesgulYap(bool deger)
     {
         mesgul = deger;
         btnGonder.Enabled = !deger;
+        btnGonder.Visible = !deger; // istek sürerken aynı yerde 'Durdur' görünür
+        btnDurdur.Visible = deger;
         txtMesaj.Enabled = !deger;
         cmbModel.Enabled = !deger;
         btnTalimat.Enabled = !deger;
@@ -221,6 +243,37 @@ public partial class AnaForm : Form
         rtbSohbet.SelectionFont = rtbSohbet.Font;
         rtbSohbet.SelectionColor = rtbSohbet.ForeColor;
         rtbSohbet.AppendText(metin + Environment.NewLine + Environment.NewLine);
+        rtbSohbet.ScrollToCaret();
+    }
+
+    private bool botSatiriAcik;
+
+    // "Bot: " önekini yazar; cevap parçaları bunun hemen arkasına eklenir.
+    private void BotCevabiBaslat()
+    {
+        rtbSohbet.SelectionStart = rtbSohbet.TextLength;
+        rtbSohbet.SelectionFont = new Font(rtbSohbet.Font, FontStyle.Bold);
+        rtbSohbet.SelectionColor = Color.SeaGreen;
+        rtbSohbet.AppendText("Bot: ");
+        rtbSohbet.SelectionFont = rtbSohbet.Font;
+        rtbSohbet.SelectionColor = rtbSohbet.ForeColor;
+        botSatiriAcik = true;
+    }
+
+    private void BotCevabinaEkle(string parca)
+    {
+        rtbSohbet.SelectionStart = rtbSohbet.TextLength;
+        rtbSohbet.SelectionColor = rtbSohbet.ForeColor;
+        rtbSohbet.AppendText(parca);
+        rtbSohbet.ScrollToCaret();
+    }
+
+    private void BotCevabiBitir()
+    {
+        if (!botSatiriAcik)
+            return;
+        botSatiriAcik = false;
+        rtbSohbet.AppendText(Environment.NewLine + Environment.NewLine);
         rtbSohbet.ScrollToCaret();
     }
 
