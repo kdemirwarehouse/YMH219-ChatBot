@@ -82,7 +82,8 @@ Arayüzdeki **Model** listesinden Ollama'da yüklü başka modeller de seçilebi
 - **Sistem talimatı:** Botun rolü belirlenir (varsayılan: Nesne Tabanlı Programlama dersi asistanı). Arayüzden değiştirilebilir, geçmiş temizlenince korunur.
 - **Model seçimi:** Yüklü modeller `GET /api/tags` ile listelenir. Liste alınamazsa varsayılan model kullanılır.
 - **Geçmişi temizle:** Düğme veya `/temizle` komutu.
-- **Kaydet / Yükle:** Sohbet JSON dosyasına kaydedilir ve geri yüklenir. Bozuk dosya anlaşılır bir hatayla reddedilir, mevcut sohbet bozulmaz.
+- **Ayarlar hatırlanır:** Seçili model ve sistem talimatı `%AppData%\YMH219Chatbot\ayarlar.json` dosyasında saklanır; uygulama yeniden açılınca aynı ayarlarla başlar. Dosya yoksa ya da bozuksa varsayılan ayarlar kullanılır, uygulama engellenmez.
+- **Kaydet / Yükle:** Sohbet JSON dosyasına (kaydedildiği modelin adıyla birlikte) kaydedilir ve geri yüklenir; yüklemede o model yüklüyse seçilir. Bozuk dosya anlaşılır bir hatayla reddedilir, mevcut sohbet bozulmaz.
 - **Otomatik test ve CI:** Sahte `HttpMessageHandler` ile Verify testleri, gerçek Ollama ile E2E testleri; her PR'da GitHub Actions çalıştırır.
 
 ## Proje yapısı
@@ -92,6 +93,7 @@ src/Chatbot.Core/       Sohbet mantığı (arayüzden bağımsız)
   ChatServisi.cs          Geçmiş, istek gönderme, hata yönetimi
   ModelListesiServisi.cs  Yüklü modelleri listeleme
   SohbetDosyasi.cs        JSON'a kaydet / yükle
+  AyarDeposu.cs           Model ve talimat tercihlerini saklar
   Mesaj.cs                Tek bir mesaj (role, content)
   ChatServisiHatasi.cs    Tek tip özel istisna
 src/Chatbot.WinForms/   Arayüz (ince katman, mantık içermez)
@@ -127,5 +129,4 @@ Ollama kapalıyken anlaşılır bir uyarı gösterilir, uygulama çökmez; yazı
 - **Tek sohbet:** Aynı anda tek bir konuşma tutulur; birden fazla sohbet sekmesi yok.
 - **Küçük model:** `llama3.2:3b` Türkçede ara sıra hata yapabilir veya bağlamı kaçırabilir. Cevaplar her seferinde aynı olmaz.
 - **Zaman aşımı:** Akışta 120 saniye boyunca hiç parça gelmezse istek hata ile bitirilir (parçalar arasındaki sessizlik süresi ölçülür).
-- **Kayıt dosyası model adını saklamaz:** Yüklenen sohbet, o an seçili modelle devam eder.
 - **Yalnızca Windows:** Arayüz Windows Forms olduğu için Linux/macOS'ta çalışmaz (çekirdek ve testler çalışır).
