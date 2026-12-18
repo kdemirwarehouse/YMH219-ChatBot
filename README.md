@@ -73,6 +73,8 @@ Arayüzdeki **Model** listesinden Ollama'da yüklü başka modeller de seçilebi
 ## Temel özellikler
 
 - **Bağlamı koruyan sohbet:** Her mesajda önceki konuşmanın tamamı modele gönderilir; bot "az önce ne dedim" sorusuna cevap verebilir.
+- **Cevap canlı akar (streaming):** Cevap, model ürettikçe parça parça ekrana yazılır; tamamının bitmesi beklenmez. Ollama'nın `stream: true` kipi (satır satır JSON) kullanılır.
+- **Durdur düğmesi:** İstek sürerken `Gönder` yerine `Durdur` görünür; uzun bir cevap istediğin an kesilebilir (yazdığın metin kutuya geri gelir, mesaj geçmişe eklenmez).
 - **Arayüz donmaz:** Gönderim `async/await` ile yapılır. İstek sürerken kutu ve düğmeler pasif olur, "Bot yazıyor..." görünür.
 - **Enter gönderir, Shift+Enter alt satıra geçer.** Boş mesaj gönderilmez.
 - **Anlaşılır hata mesajları:** Ollama kapalıysa, zaman aşımı olursa, HTTP hatası veya bozuk cevap gelirse Türkçe bir uyarı gösterilir; uygulama çökmez. Hata olunca gönderilemeyen mesaj geçmişte yarım kalmaz ve kutuya geri konur.
@@ -108,6 +110,11 @@ Ollama kapalıyken anlaşılır bir uyarı gösterilir, uygulama çökmez; yazı
 
 ![Ollama kapalıyken hata mesajı](docs/ekran-goruntuleri/02-hata-mesaji.png)
 
+### Canlı akış ve Durdur
+İstek sürerken cevap parça parça yazılır, "Bot yazıyor..." görünür ve `Gönder` yerine `Durdur` çıkar.
+
+![Akan cevap ve Durdur düğmesi](docs/ekran-goruntuleri/04-akis-ve-durdur.png)
+
 ### Sistem talimatı
 "Sistem talimatı..." ile botun rolü değiştirildi (burada: korsan gibi konuş). Üstteki listeden model de seçilebilir.
 
@@ -116,9 +123,8 @@ Ollama kapalıyken anlaşılır bir uyarı gösterilir, uygulama çökmez; yazı
 ## Bilinen sınırlamalar
 
 - **Uzun sohbette geçmiş büyür:** Her istekte konuşmanın tamamı gönderildiği için sohbet uzadıkça cevaplar yavaşlar ve sonunda modelin bağlam sınırına yaklaşılır. Eski mesajları kırpma veya özetleme yapılmadı.
-- **Cevaplar akış (stream) olarak gelmez:** Cevap tamamen üretildikten sonra tek seferde görünür. Uzun cevaplarda bu bekleme fark edilir.
 - **Tek sohbet:** Aynı anda tek bir konuşma tutulur; birden fazla sohbet sekmesi yok.
 - **Küçük model:** `llama3.2:3b` Türkçede ara sıra hata yapabilir veya bağlamı kaçırabilir. Cevaplar her seferinde aynı olmaz.
-- **İptal düğmesi yok:** Başlayan bir istek, 120 saniyelik zaman aşımına veya cevaba kadar sürer (pencere kapatılırsa iptal edilir).
+- **Zaman aşımı:** Akışta 120 saniye boyunca hiç parça gelmezse istek hata ile bitirilir (parçalar arasındaki sessizlik süresi ölçülür).
 - **Kayıt dosyası model adını saklamaz:** Yüklenen sohbet, o an seçili modelle devam eder.
 - **Yalnızca Windows:** Arayüz Windows Forms olduğu için Linux/macOS'ta çalışmaz (çekirdek ve testler çalışır).
