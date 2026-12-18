@@ -65,6 +65,29 @@ public sealed class ChatServisi
         }
     }
 
+    /// <summary>
+    /// Geçmişi verilen mesajlarla değiştirir (dosyadan yükleme). Önce doğrular; geçersizse
+    /// mevcut geçmişe dokunmaz. Sistem mesajı varsa yalnızca en başta olabilir.
+    /// </summary>
+    public void GecmisiYukle(IEnumerable<Mesaj> mesajlar)
+    {
+        ArgumentNullException.ThrowIfNull(mesajlar);
+        var yeni = new List<Mesaj>();
+        foreach (var m in mesajlar)
+        {
+            if (m is null || string.IsNullOrWhiteSpace(m.Icerik))
+                throw new ChatServisiHatasi("Sohbet geçmişi yüklenemedi: boş içerikli mesaj var.");
+            if (m.Rol is not (Roller.Kullanici or Roller.Asistan or Roller.Sistem))
+                throw new ChatServisiHatasi($"Sohbet geçmişi yüklenemedi: bilinmeyen rol '{m.Rol}'.");
+            if (m.Rol == Roller.Sistem && yeni.Count > 0)
+                throw new ChatServisiHatasi("Sohbet geçmişi yüklenemedi: sistem mesajı en başta olmalı.");
+            yeni.Add(new Mesaj(m.Rol, m.Icerik)); // kopya: dışarıdaki nesneyle bağ kalmasın
+        }
+
+        gecmis.Clear();
+        gecmis.AddRange(yeni);
+    }
+
     /// <summary>Konuşmayı siler, sistem talimatını korur.</summary>
     public void GecmisiTemizle() => gecmis.RemoveAll(m => m.Rol != Roller.Sistem);
 
