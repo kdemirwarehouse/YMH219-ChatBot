@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Chatbot.Core;
@@ -11,19 +11,29 @@ public static class SohbetDosyasi
 {
     private static readonly JsonSerializerOptions Secenekler = new() { WriteIndented = true };
 
+    // Sürüm 1: yalnızca mesajlar. Sürüm 2: kaydı alan modelin adı da eklendi (eski dosyalar okunmaya devam eder).
     private sealed class Kayit
     {
         [JsonPropertyName("surum")]
-        public int Surum { get; set; } = 1;
+        public int Surum { get; set; } = 2;
+
+        [JsonPropertyName("model")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Model { get; set; }
 
         [JsonPropertyName("mesajlar")]
         public List<Mesaj>? Mesajlar { get; set; }
     }
 
-    public static string Serilestir(IEnumerable<Mesaj> mesajlar) =>
-        JsonSerializer.Serialize(new Kayit { Mesajlar = mesajlar.ToList() }, Secenekler);
+    /// <summary>Dosyadan okunan sohbet: mesajlar ve (varsa) kaydedildiği andaki model adı.</summary>
+    public sealed record SohbetKaydi(IReadOnlyList<Mesaj> Mesajlar, string? Model);
 
-    public static List<Mesaj> Cozumle(string json)
+    public static string Serilestir(IEnumerable<Mesaj> mesajlar, string? model = null) =>
+        JsonSerializer.Serialize(new Kayit { Model = model, Mesajlar = mesajlar.ToList() }, Secenekler);
+
+    public static List<Mesaj> Cozumle(string json) => [.. CozumleKayit(json).Mesajlar];
+
+    public static SohbetKaydi CozumleKayit(string json)
     {
         Kayit? kayit;
         try
@@ -40,14 +50,14 @@ public static class SohbetDosyasi
         if (kayit.Mesajlar.Any(m => m is null))
             throw new ChatServisiHatasi("Sohbet dosyası okunamadı: boş bir mesaj kaydı var.");
 
-        return kayit.Mesajlar;
+        return new SohbetKaydi(kayit.Mesajlar, string.IsNullOrWhiteSpace(kayit.Model) ? null : kayit.Model);
     }
 
-    public static async Task KaydetAsync(string yol, IEnumerable<Mesaj> mesajlar, CancellationToken ct = default)
+    public static async Task KaydetAsync(string yol, IEnumerable<Mesaj> mesajlar, string? model = null, CancellationToken ct = default)
     {
         try
         {
-            await File.WriteAllTextAsync(yol, Serilestir(mesajlar), ct).ConfigureAwait(false);
+            await File.WriteAllTextAsync(yol, Serilestir(mesajlar, model), ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -55,7 +65,10 @@ public static class SohbetDosyasi
         }
     }
 
-    public static async Task<List<Mesaj>> YukleAsync(string yol, CancellationToken ct = default)
+    public static async Task<List<Mesaj>> YukleAsync(string yol, CancellationToken ct = default) =>
+        [.. (await YukleKayitAsync(yol, ct).ConfigureAwait(false)).Mesajlar];
+
+    public static async Task<SohbetKaydi> YukleKayitAsync(string yol, CancellationToken ct = default)
     {
         string json;
         try
@@ -67,6 +80,6 @@ public static class SohbetDosyasi
             throw new ChatServisiHatasi($"Sohbet dosyası açılamadı: {ex.Message}", ex);
         }
 
-        return Cozumle(json);
+        return CozumleKayit(json);
     }
 }
