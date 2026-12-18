@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # Hedef dal fark etmez: üst üste dizilmiş PR'larda da kontroller çalışsın.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
