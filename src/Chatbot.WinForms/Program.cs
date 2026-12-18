@@ -18,9 +18,16 @@ static class Program
 
         // Tek bir HttpClient uygulama boyunca yeniden kullanılır.
         using var http = new HttpClient();
-        var servis = new ChatServisi(http, sistemTalimati: ChatServisi.VarsayilanSistemTalimati);
+        // Son kullanılan model ve talimat hatırlanır. Ayar dosyası yoksa ya da bozuksa varsayılanlar kullanılır.
+        var ayarDeposu = new AyarDeposu(AyarDeposu.VarsayilanYol);
+        var ayarlar = ayarDeposu.YukleAsync().GetAwaiter().GetResult();
+
+        var servis = new ChatServisi(
+            http,
+            model: string.IsNullOrWhiteSpace(ayarlar.Model) ? ChatServisi.VarsayilanModel : ayarlar.Model,
+            sistemTalimati: ayarlar.SistemTalimati ?? ChatServisi.VarsayilanSistemTalimati);
         var modelListesi = new ModelListesiServisi(http);
 
-        Application.Run(new AnaForm(servis, modelListesi));
+        Application.Run(new AnaForm(servis, modelListesi, ayarDeposu));
     }
 }

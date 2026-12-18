@@ -10,14 +10,16 @@ public partial class AnaForm : Form
 {
     private readonly ChatServisi servis;
     private readonly ModelListesiServisi modelListesi;
+    private readonly AyarDeposu ayarDeposu;
     private readonly CancellationTokenSource kapanisIptali = new();
     private bool mesgul;
     private CancellationTokenSource? istekIptali; // o anki isteği 'Durdur' ile iptal etmek için
 
-    public AnaForm(ChatServisi servis, ModelListesiServisi modelListesi)
+    public AnaForm(ChatServisi servis, ModelListesiServisi modelListesi, AyarDeposu ayarDeposu)
     {
         this.servis = servis;
         this.modelListesi = modelListesi;
+        this.ayarDeposu = ayarDeposu;
         InitializeComponent();
         txtMesaj.Select();
         Shown += async (_, _) => await ModelleriYukleAsync();
@@ -58,6 +60,7 @@ public partial class AnaForm : Form
         {
             servis.Model = ad;
             DurumYaz($"Model: {ad}");
+            _ = AyarlariKaydetAsync();
         }
     }
 
@@ -68,6 +71,7 @@ public partial class AnaForm : Form
         {
             servis.SistemTalimati = diyalog.Talimat;
             DurumYaz(servis.SistemTalimati is null ? "Sistem talimatı kaldırıldı." : "Sistem talimatı güncellendi.");
+            _ = AyarlariKaydetAsync();
         }
     }
 
@@ -86,7 +90,7 @@ public partial class AnaForm : Form
 
         try
         {
-            await SohbetDosyasi.KaydetAsync(diyalog.FileName, servis.Gecmis);
+            await SohbetDosyasi.KaydetAsync(diyalog.FileName, servis.Gecmis, servis.Model);
             DurumYaz($"Sohbet kaydedildi: {Path.GetFileName(diyalog.FileName)}");
         }
         catch (Exception ex)
@@ -104,10 +108,19 @@ public partial class AnaForm : Form
         try
         {
             // Önce dosyayı oku ve doğrula; hata olursa mevcut sohbet olduğu gibi kalır.
-            var mesajlar = await SohbetDosyasi.YukleAsync(diyalog.FileName);
-            servis.GecmisiYukle(mesajlar);
+            var kayit = await SohbetDosyasi.YukleKayitAsync(diyalog.FileName);
+            servis.GecmisiYukle(kayit.Mesajlar);
             SohbetiYenidenCiz();
-            DurumYaz($"Sohbet yüklendi: {Path.GetFileName(diyalog.FileName)}");
+
+            // Sohbet hangi modelle kaydedildiyse, yüklüyse ona geri dönülür.
+            var modelNotu = "";
+            if (kayit.Model is not null)
+            {
+                var sira = cmbModel.Items.IndexOf(kayit.Model);
+                if (sira >= 0) cmbModel.SelectedIndex = sira;
+                else modelNotu = $" (kaydedildiği model '{kayit.Model}' yüklü değil, {servis.Model} ile devam ediliyor)";
+            }
+            DurumYaz($"Sohbet yüklendi: {Path.GetFileName(diyalog.FileName)}{modelNotu}");
         }
         catch (Exception ex)
         {
@@ -137,6 +150,23 @@ public partial class AnaForm : Form
             ? "Geçmiş temizlendi."
             : "Geçmiş temizlendi (sistem talimatı korundu).");
         txtMesaj.Focus();
+    }
+
+    // Seçili model ve talimat bir sonraki açılışta hatırlansın. Başarısızlık sohbeti engellemez.
+    private async Task AyarlariKaydetAsync()
+    {
+        try
+        {
+            await ayarDeposu.KaydetAsync(new KullaniciAyarlari
+            {
+                Model = servis.Model,
+                SistemTalimati = servis.SistemTalimati ?? "", // boş metin: talimat bilerek kaldırıldı
+            });
+        }
+        catch (ChatServisiHatasi ex)
+        {
+            if (!IsDisposed) DurumYaz(ex.Message);
+        }
     }
 
     private void DurumYaz(string metin) => lblDurum.Text = metin;
