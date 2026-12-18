@@ -21,11 +21,20 @@ internal sealed class ChatIstegi
     public ChatSecenekleri? Secenekler { get; set; }
 }
 
-/// <summary>Ollama /api/chat cevap gövdesi (stream=false).</summary>
+/// <summary>
+/// Ollama /api/chat cevap gövdesi. stream=false ise tek nesne, stream=true ise her satırda
+/// bir parça (NDJSON) gelir; son parçada done=true olur.
+/// </summary>
 internal sealed class ChatCevabi
 {
     [JsonPropertyName("message")]
     public Mesaj? Mesaj { get; set; }
+
+    [JsonPropertyName("done")]
+    public bool Bitti { get; set; }
+
+    [JsonPropertyName("error")]
+    public string? Hata { get; set; }
 }
 
 /// <summary>Ollama üretim ayarları. Sıcaklık 0 ise cevaplar tekrarlanabilir olur (testler için).</summary>

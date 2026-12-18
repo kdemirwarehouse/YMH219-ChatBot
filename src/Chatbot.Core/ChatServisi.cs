@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 
 namespace Chatbot.Core;
@@ -91,7 +92,22 @@ public sealed class ChatServisi
     /// <summary>Konuşmayı siler, sistem talimatını korur.</summary>
     public void GecmisiTemizle() => gecmis.RemoveAll(m => m.Rol != Roller.Sistem);
 
-    public async Task<string> MesajGonderAsync(string metin, CancellationToken ct = default)
+    /// <summary>Mesajı gönderir, cevabın tamamı hazır olunca döndürür.</summary>
+    public Task<string> MesajGonderAsync(string metin, CancellationToken ct = default) =>
+        GonderAsync(metin, null, ct);
+
+    /// <summary>
+    /// Mesajı gönderir ve cevabı parça parça (akış / stream) alır. Her parça geldikçe
+    /// <paramref name="ilerleme"/> çağrılır; cevabın tamamı da sonunda döndürülür.
+    /// Zaman aşımı, parçalar arasındaki sessizlik süresidir (her parçada sıfırlanır).
+    /// </summary>
+    public Task<string> MesajGonderAkisliAsync(string metin, IProgress<string> ilerleme, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ilerleme);
+        return GonderAsync(metin, ilerleme, ct);
+    }
+
+    private async Task<string> GonderAsync(string metin, IProgress<string>? ilerleme, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(metin))
             throw new ArgumentException("Mesaj boş olamaz.", nameof(metin));
@@ -105,11 +121,14 @@ public sealed class ChatServisi
 
         try
         {
-            var istek = new ChatIstegi { Model = model, Mesajlar = gecmis.ToArray(), Stream = false };
+            var istek = new ChatIstegi { Model = model, Mesajlar = gecmis.ToArray(), Stream = ilerleme is not null };
             if (sicaklik is double s)
                 istek.Secenekler = new ChatSecenekleri { Sicaklik = s };
 
-            using var cevap = await http.PostAsJsonAsync(adres, istek, zamanAsimiKaynagi.Token).ConfigureAwait(false);
+            using var mesaj = new HttpRequestMessage(HttpMethod.Post, adres) { Content = JsonContent.Create(istek) };
+            // Akışta başlıklar gelir gelmez dönmeli; gövdeyi parça parça okuyacağız.
+            using var cevap = await http.SendAsync(mesaj, HttpCompletionOption.ResponseHeadersRead, zamanAsimiKaynagi.Token)
+                .ConfigureAwait(false);
 
             if (!cevap.IsSuccessStatusCode)
             {
@@ -119,10 +138,17 @@ public sealed class ChatServisi
                     $"Ollama hata döndürdü: {(int)cevap.StatusCode} {cevap.StatusCode}. Model yüklü mü? Ayrıntı: {govde}");
             }
 
-            var sonuc = await cevap.Content.ReadFromJsonAsync<ChatCevabi>(zamanAsimiKaynagi.Token).ConfigureAwait(false);
-            var icerik = sonuc?.Mesaj?.Icerik;
-            if (icerik is null)
-                throw new ChatServisiHatasi("Ollama'dan gelen cevap okunamadı (beklenen alan yok).");
+            string icerik;
+            if (ilerleme is null)
+            {
+                var sonuc = await cevap.Content.ReadFromJsonAsync<ChatCevabi>(zamanAsimiKaynagi.Token).ConfigureAwait(false);
+                icerik = sonuc?.Mesaj?.Icerik
+                    ?? throw new ChatServisiHatasi("Ollama'dan gelen cevap okunamadı (beklenen alan yok).");
+            }
+            else
+            {
+                icerik = await AkisiOkuAsync(cevap, ilerleme, zamanAsimiKaynagi).ConfigureAwait(false);
+            }
 
             gecmis.Add(new Mesaj(Roller.Asistan, icerik));
             return icerik;
@@ -143,11 +169,49 @@ public sealed class ChatServisi
                 case HttpRequestException:
                     throw new ChatServisiHatasi(
                         "Ollama'ya bağlanılamadı. Servisin çalıştığından emin olun (ollama serve).", ex);
+                case IOException:
+                    throw new ChatServisiHatasi("Bağlantı, cevap gelirken koptu.", ex);
                 case JsonException:
                     throw new ChatServisiHatasi("Ollama'dan gelen cevap okunamadı (bozuk JSON).", ex);
                 default:
                     throw;
             }
         }
+    }
+
+    // Akış: her satır bir JSON parçasıdır (NDJSON). Son parçada done=true gelir.
+    private async Task<string> AkisiOkuAsync(
+        HttpResponseMessage cevap, IProgress<string> ilerleme, CancellationTokenSource zamanAsimiKaynagi)
+    {
+        var token = zamanAsimiKaynagi.Token;
+        var tamami = new StringBuilder();
+
+        await using var akis = await cevap.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        using var okuyucu = new StreamReader(akis, Encoding.UTF8);
+
+        while (await okuyucu.ReadLineAsync(token).ConfigureAwait(false) is { } satir)
+        {
+            if (string.IsNullOrWhiteSpace(satir))
+                continue;
+
+            var parca = JsonSerializer.Deserialize<ChatCevabi>(satir);
+            if (parca?.Hata is { } hata)
+                throw new ChatServisiHatasi($"Ollama hata döndürdü: {hata}");
+
+            var yazi = parca?.Mesaj?.Icerik;
+            if (!string.IsNullOrEmpty(yazi))
+            {
+                tamami.Append(yazi);
+                ilerleme.Report(yazi);
+            }
+
+            if (parca?.Bitti == true)
+                return tamami.ToString();
+
+            // Parça geldi, yani servis canlı: sessizlik sayacını baştan başlat.
+            zamanAsimiKaynagi.CancelAfter(zamanAsimi);
+        }
+
+        throw new ChatServisiHatasi("Ollama cevabı yarıda kesildi (bitiş işareti gelmedi).");
     }
 }
