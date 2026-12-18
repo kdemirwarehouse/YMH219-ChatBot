@@ -47,6 +47,19 @@ public class ChatServisiTestleri
     }
 
     [Fact]
+    public async Task Sicaklik_verilirse_istege_options_olarak_eklenir_verilmezse_eklenmez()
+    {
+        var handler = new SahteHandler((_, _) => Task.FromResult(SahteHandler.AsistanCevabi("x")));
+        await new ChatServisi(new HttpClient(handler), sicaklik: 0).MesajGonderAsync("a");
+        await new ChatServisi(new HttpClient(handler)).MesajGonderAsync("b");
+
+        using var sicakli = JsonDocument.Parse(handler.Govdeler[0]);
+        using var varsayilan = JsonDocument.Parse(handler.Govdeler[1]);
+        Assert.Equal(0, sicakli.RootElement.GetProperty("options").GetProperty("temperature").GetDouble());
+        Assert.False(varsayilan.RootElement.TryGetProperty("options", out _));
+    }
+
+    [Fact]
     public async Task Servis_kapaliyken_ChatServisiHatasi_atar_ve_gecmis_bozulmaz()
     {
         var acik = true;

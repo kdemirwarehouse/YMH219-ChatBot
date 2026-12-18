@@ -1,16 +1,25 @@
+using Chatbot.Core;
+
 namespace Chatbot.WinForms;
 
 static class Program
 {
-    /// <summary>
-    ///  The main entry point for the application.
-    /// </summary>
     [STAThread]
     static void Main()
     {
-        // To customize application configuration such as set high DPI settings or default font,
-        // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form1());
-    }    
+
+        // Son çare yakalama: arayüz iş parçacığında yakalanmamış bir hata olursa
+        // uygulama çökmesin, kullanıcıya mesaj gösterilsin.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) =>
+            MessageBox.Show($"Beklenmeyen bir hata oluştu:\n{e.Exception.Message}", "Hata",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+
+        // Tek bir HttpClient uygulama boyunca yeniden kullanılır.
+        using var http = new HttpClient();
+        var servis = new ChatServisi(http);
+
+        Application.Run(new AnaForm(servis));
+    }
 }
