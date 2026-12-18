@@ -18,8 +18,9 @@ static class Program
 
         // Tek bir HttpClient uygulama boyunca yeniden kullanılır.
         using var http = new HttpClient();
-        var servis = new ChatServisi(http);
+        var servis = new ChatServisi(http, sistemTalimati: ChatServisi.VarsayilanSistemTalimati);
+        var modelListesi = new ModelListesiServisi(http);
 
-        Application.Run(new AnaForm(servis));
+        Application.Run(new AnaForm(servis, modelListesi));
     }
 }
