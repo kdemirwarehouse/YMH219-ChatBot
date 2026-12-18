@@ -28,8 +28,31 @@ jobs:
       - name: Build
         run: dotnet build --no-restore -c Release
 
-      - name: Test (E2E hariç)
-        run: dotnet test --no-build -c Release --filter "Kategori!=E2E"
+      - name: Test (E2E hariç, kod kapsamıyla)
+        run: >
+          dotnet test --no-build -c Release --filter "Kategori!=E2E"
+          --logger "trx;LogFileName=verify.trx"
+          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include="[Chatbot.Core]*"
+
+      - name: Kod kapsamı özeti
+        if: always()
+        shell: pwsh
+        run: |
+          $dosya = Get-ChildItem TestResults -Recurse -Filter coverage.cobertura.xml | Select-Object -First 1
+          if (-not $dosya) { "Kapsam dosyası bulunamadı" >> $env:GITHUB_STEP_SUMMARY; exit 0 }
+          $xml = [xml](Get-Content $dosya.FullName)
+          $satir = [math]::Round([double]$xml.coverage.'line-rate' * 100, 1)
+          $dal = [math]::Round([double]$xml.coverage.'branch-rate' * 100, 1)
+          "### Kod kapsamı (Chatbot.Core)`n`n| Satır | Dal |`n|---|---|`n| %$satir | %$dal |" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Test sonuçlarını yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-test-sonuclari
+          path: TestResults
 
   # Linux'ta gerçek Ollama kurar, llama3.2:3b modeliyle sadece E2E testlerini çalıştırır.
   E2E:
