@@ -149,7 +149,7 @@ Kapsam her CI koşusunda `Verify` işinin özet sayfasına yazılır.
 | Ortam | Cevap süresi (72 token) | İlk token'a kadar | Üretim hızı |
 |---|---|---|---|
 | Geliştirme bilgisayarı (Intel i7-13620H, NVIDIA RTX 4060 Laptop GPU), sıcak | ~0,9 sn | ~45 ms | ~86 token/sn |
-| Aynı bilgisayar, soğuk (model ilk yükleniyor) | ~1,3 sn | ~340 ms | ~82 token/sn |
+| Aynı bilgisayar, ilk istek (ön ısınma olmadan) | ~1,3 sn | ~340 ms | ~82 token/sn |
 | GitHub Actions (CPU-only Linux), 3 E2E testi birlikte | 7 sn toplam | - | - |
 
 Çıkarım: model ekran kartı olmadan da (CI makinesinde) kullanılabilir sürede cevap veriyor; ekran kartıyla cevap neredeyse anında başlıyor. Akışlı gösterim sayesinde cevabın tamamı beklenmeden ilk kelimeler görünür.
