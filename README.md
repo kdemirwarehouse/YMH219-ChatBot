@@ -98,7 +98,20 @@ tests/Chatbot.Tests/    xUnit testleri (Verify + E2E)
 
 ## Ekran görüntüleri
 
-_Eklenecek._
+### Bağlam korunuyor
+Bot, ilk mesajda verilen ismi ikinci soruda hatırlıyor (her istekte önceki konuşma da gönderiliyor).
+
+![Bağlamın korunduğu sohbet](docs/ekran-goruntuleri/01-baglam-korunuyor.png)
+
+### Hata mesajı
+Ollama kapalıyken anlaşılır bir uyarı gösterilir, uygulama çökmez; yazılan mesaj kutuya geri konur.
+
+![Ollama kapalıyken hata mesajı](docs/ekran-goruntuleri/02-hata-mesaji.png)
+
+### Sistem talimatı
+"Sistem talimatı..." ile botun rolü değiştirildi (burada: korsan gibi konuş). Üstteki listeden model de seçilebilir.
+
+![Sistem talimatı ile değişen bot davranışı](docs/ekran-goruntuleri/03-sistem-talimati.png)
 
 ## Bilinen sınırlamalar
 
