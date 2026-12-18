@@ -26,6 +26,20 @@ internal sealed class SahteHandler : HttpMessageHandler
     public static HttpResponseMessage Json(string json, HttpStatusCode kod = HttpStatusCode.OK) =>
         new(kod) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
+    /// <summary>Akış (NDJSON) cevabı: her parça ayrı satır, sonda done=true.</summary>
+    public static HttpResponseMessage AkisCevabi(IEnumerable<string> parcalar, TimeSpan? bekleme = null, Exception? sonundaHata = null, bool bitisIsareti = true)
+    {
+        var satirlar = parcalar
+            .Select(p => $$"""{"model":"llama3.2:3b","message":{"role":"assistant","content":{{System.Text.Json.JsonSerializer.Serialize(p)}}},"done":false}""")
+            .ToList();
+        if (bitisIsareti)
+            satirlar.Add("""{"model":"llama3.2:3b","message":{"role":"assistant","content":""},"done":true}""");
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new SatirAkisi(satirlar, bekleme, sonundaHata))
+        };
+    }
+
     public static HttpResponseMessage AsistanCevabi(string metin) =>
         Json($$"""{"model":"llama3.2:3b","message":{"role":"assistant","content":"{{metin}}"},"done":true}""");
 }
