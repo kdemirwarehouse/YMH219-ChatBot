@@ -9,6 +9,8 @@ namespace Chatbot.Core;
 public sealed class ChatServisi
 {
     public const string VarsayilanModel = "llama3.2:3b";
+    public const string VarsayilanSistemTalimati =
+        "Nesne Tabanlı Programlama dersi için yardımsever bir ders asistanısın, Türkçe cevap ver.";
     public static readonly Uri VarsayilanAdres = new("http://localhost:11434/api/chat");
 
     private readonly HttpClient http;
@@ -20,19 +22,42 @@ public sealed class ChatServisi
     // Geçmiş dışarıya kapalı: sadece bu sınıf ekler/siler (kapsülleme).
     private readonly List<Mesaj> gecmis = new();
 
-    public ChatServisi(HttpClient http, string model = VarsayilanModel, Uri? adres = null, TimeSpan? zamanAsimi = null, double? sicaklik = null)
+    public ChatServisi(HttpClient http, string model = VarsayilanModel, Uri? adres = null, TimeSpan? zamanAsimi = null, double? sicaklik = null, string? sistemTalimati = null)
     {
         this.http = http ?? throw new ArgumentNullException(nameof(http));
         this.model = model;
         this.adres = adres ?? VarsayilanAdres;
         this.zamanAsimi = zamanAsimi ?? TimeSpan.FromSeconds(120);
         this.sicaklik = sicaklik;
+        SistemTalimati = sistemTalimati;
     }
 
     /// <summary>Geçmişin salt-okunur görünümü.</summary>
     public IReadOnlyList<Mesaj> Gecmis => gecmis.AsReadOnly();
 
-    public void GecmisiTemizle() => gecmis.Clear();
+    /// <summary>
+    /// Botun rolünü belirleyen sistem talimatı. Geçmişin en başında "system" rolüyle tutulur
+    /// (tek doğru kaynak: ayrı bir alan yok). null/boş verilirse talimat kaldırılır.
+    /// </summary>
+    public string? SistemTalimati
+    {
+        get => gecmis.Count > 0 && gecmis[0].Rol == Roller.Sistem ? gecmis[0].Icerik : null;
+        set
+        {
+            var varMi = gecmis.Count > 0 && gecmis[0].Rol == Roller.Sistem;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                if (varMi) gecmis.RemoveAt(0);
+            }
+            else if (varMi)
+                gecmis[0] = new Mesaj(Roller.Sistem, value.Trim());
+            else
+                gecmis.Insert(0, new Mesaj(Roller.Sistem, value.Trim()));
+        }
+    }
+
+    /// <summary>Konuşmayı siler, sistem talimatını korur.</summary>
+    public void GecmisiTemizle() => gecmis.RemoveAll(m => m.Rol != Roller.Sistem);
 
     public async Task<string> MesajGonderAsync(string metin, CancellationToken ct = default)
     {
