@@ -1,0 +1,89 @@
+﻿name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # Windows'ta tüm solution'ı (WinForms dahil) derler, E2E olmayan testleri çalıştırır.
+  Verify:
+    name: Verify
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Test (E2E hariç)
+        run: dotnet test --no-build -c Release --filter "Kategori!=E2E"
+
+  # Linux'ta gerçek Ollama kurar, llama3.2:3b modeliyle sadece E2E testlerini çalıştırır.
+  E2E:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Ollama'ya ulaşılamazsa E2E testi atlanmasın, başarısız olsun.
+      OLLAMA_ZORUNLU: "1"
+      OLLAMA_MODELS: ${{ github.workspace }}/.ollama-models
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Ollama kur
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          # Kurulum betiği bir sistem servisi başlatmış olabilir; modelleri
+          # önbelleklediğimiz klasörü kullanmak için kendi sunucumuzu başlatacağız.
+          sudo systemctl stop ollama || true
+
+      - name: Model önbelleği
+        id: model-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.OLLAMA_MODELS }}
+          key: ollama-llama3.2-3b-v1
+
+      - name: Ollama'yı arka planda başlat
+        run: |
+          nohup ollama serve > ollama.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fs http://localhost:11434/api/tags > /dev/null; then
+              echo "Ollama hazır ($i. deneme)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Ollama 2 dakika içinde hazır olmadı"
+          cat ollama.log
+          exit 1
+
+      - name: Modeli çek (önbellekte yoksa ~2 GB iner)
+        run: ollama pull llama3.2:3b
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Test (yalnızca E2E)
+        run: dotnet test --no-restore -c Release --filter "Kategori=E2E"
+
+      - name: Ollama günlüğü (hata olursa)
+        if: failure()
+        run: cat ollama.log || true
