@@ -78,6 +78,7 @@ Arayüzdeki **Model** listesinden Ollama'da yüklü başka modeller de seçilebi
 - **Arayüz donmaz:** Gönderim `async/await` ile yapılır. İstek sürerken kutu ve düğmeler pasif olur, "Bot yazıyor..." görünür.
 - **Enter gönderir, Shift+Enter alt satıra geçer.** Boş mesaj gönderilmez.
 - **Anlaşılır hata mesajları:** Ollama kapalıysa, zaman aşımı olursa, HTTP hatası veya bozuk cevap gelirse Türkçe bir uyarı gösterilir; uygulama çökmez. Hata olunca gönderilemeyen mesaj geçmişte yarım kalmaz ve kutuya geri konur.
+- **Kayan bağlam penceresi:** Sohbet uzadıkça istek ve cevap süresi büyümesin diye modele son 40 mesaj gönderilir (`ChatServisi.EnFazlaMesaj`). Tam geçmiş saklanır; kaydet/yükle ve ekran etkilenmez. Pencere hiçbir zaman yarım bir turla (soruyu olmayan bir cevapla) başlamaz.
 - **Sistem talimatı:** Botun rolü belirlenir (varsayılan: Nesne Tabanlı Programlama dersi asistanı). Arayüzden değiştirilebilir, geçmiş temizlenince korunur.
 - **Model seçimi:** Yüklü modeller `GET /api/tags` ile listelenir. Liste alınamazsa varsayılan model kullanılır.
 - **Geçmişi temizle:** Düğme veya `/temizle` komutu.
@@ -122,7 +123,7 @@ Ollama kapalıyken anlaşılır bir uyarı gösterilir, uygulama çökmez; yazı
 
 ## Bilinen sınırlamalar
 
-- **Uzun sohbette geçmiş büyür:** Her istekte konuşmanın tamamı gönderildiği için sohbet uzadıkça cevaplar yavaşlar ve sonunda modelin bağlam sınırına yaklaşılır. Eski mesajları kırpma veya özetleme yapılmadı.
+- **Çok eski mesajlar unutulur:** Modele her istekte yalnızca son 40 konuşma mesajı (ve sistem talimatı) gönderilir; sohbet uzasa da istek büyümez. Bunun bedeli, bu pencerenin dışına çıkan eski mesajların bot tarafından hatırlanmamasıdır (ekranda ve kayıt dosyasında yine durur). Eski mesajlar özetlenmez.
 - **Tek sohbet:** Aynı anda tek bir konuşma tutulur; birden fazla sohbet sekmesi yok.
 - **Küçük model:** `llama3.2:3b` Türkçede ara sıra hata yapabilir veya bağlamı kaçırabilir. Cevaplar her seferinde aynı olmaz.
 - **Zaman aşımı:** Akışta 120 saniye boyunca hiç parça gelmezse istek hata ile bitirilir (parçalar arasındaki sessizlik süresi ölçülür).
