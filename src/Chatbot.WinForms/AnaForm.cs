@@ -70,6 +70,61 @@ public partial class AnaForm : Form
         }
     }
 
+    private const string DosyaFiltresi = "Sohbet dosyası (*.json)|*.json|Tüm dosyalar (*.*)|*.*";
+
+    private async void btnKaydet_Click(object? sender, EventArgs e)
+    {
+        using var diyalog = new SaveFileDialog
+        {
+            Filter = DosyaFiltresi,
+            FileName = $"sohbet-{DateTime.Now:yyyyMMdd-HHmm}.json",
+            DefaultExt = "json",
+        };
+        if (diyalog.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        try
+        {
+            await SohbetDosyasi.KaydetAsync(diyalog.FileName, servis.Gecmis);
+            DurumYaz($"Sohbet kaydedildi: {Path.GetFileName(diyalog.FileName)}");
+        }
+        catch (Exception ex)
+        {
+            HataGoster(ex is ChatServisiHatasi ? ex.Message : $"Kaydedilemedi: {ex.Message}");
+        }
+    }
+
+    private async void btnYukle_Click(object? sender, EventArgs e)
+    {
+        using var diyalog = new OpenFileDialog { Filter = DosyaFiltresi, CheckFileExists = true };
+        if (diyalog.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        try
+        {
+            // Önce dosyayı oku ve doğrula; hata olursa mevcut sohbet olduğu gibi kalır.
+            var mesajlar = await SohbetDosyasi.YukleAsync(diyalog.FileName);
+            servis.GecmisiYukle(mesajlar);
+            SohbetiYenidenCiz();
+            DurumYaz($"Sohbet yüklendi: {Path.GetFileName(diyalog.FileName)}");
+        }
+        catch (Exception ex)
+        {
+            HataGoster(ex is ChatServisiHatasi ? ex.Message : $"Yüklenemedi: {ex.Message}");
+        }
+    }
+
+    // Geçmişteki mesajları (sistem talimatı hariç) ekrana yeniden yazar.
+    private void SohbetiYenidenCiz()
+    {
+        rtbSohbet.Clear();
+        foreach (var m in servis.Gecmis)
+        {
+            if (m.Rol == Roller.Kullanici) MesajEkle("Sen", m.Icerik, Color.RoyalBlue);
+            else if (m.Rol == Roller.Asistan) MesajEkle("Bot", m.Icerik, Color.SeaGreen);
+        }
+    }
+
     private void btnTemizle_Click(object? sender, EventArgs e) => SohbetiTemizle();
 
     // Servis geçmişi temizler (sistem talimatını korur); form sadece görünümü boşaltır.
@@ -150,6 +205,8 @@ public partial class AnaForm : Form
         cmbModel.Enabled = !deger;
         btnTalimat.Enabled = !deger;
         btnTemizle.Enabled = !deger;
+        btnKaydet.Enabled = !deger;
+        btnYukle.Enabled = !deger;
         lblDurum.Text = deger ? "Bot yazıyor..." : "";
         if (!deger)
             txtMesaj.Focus(); // Enabled=false odağı almıştı; geri ver
