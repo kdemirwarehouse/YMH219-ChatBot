@@ -24,6 +24,23 @@ public class OllamaE2ETestleri
         Assert.False(string.IsNullOrWhiteSpace(cevap));
         Assert.Equal(2, servis.Gecmis.Count);
     }
+
+    [OllamaFact]
+    public async Task Baglam_korunur_ikinci_cevapta_isim_gecer()
+    {
+        if (OllamaFactAttribute.Zorunlu())
+            Assert.True(OllamaFactAttribute.OllamaAyakta(),
+                "OLLAMA_ZORUNLU=1 ama Ollama'ya http://localhost:11434 adresinden ulaşılamadı.");
+
+        using var http = new HttpClient();
+        var servis = new ChatServisi(http, zamanAsimi: TimeSpan.FromMinutes(5));
+
+        await servis.MesajGonderAsync("Benim adım Cabir, sadece 'tamam' de");
+        var cevap = await servis.MesajGonderAsync("Benim adım ne?");
+
+        Assert.Contains("Cabir", cevap, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(4, servis.Gecmis.Count);
+    }
 }
 
 /// <summary>
