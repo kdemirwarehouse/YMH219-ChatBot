@@ -10,6 +10,9 @@ namespace Chatbot.Core;
 public sealed class ChatServisi
 {
     public const string VarsayilanModel = "llama3.2:3b";
+    /// <summary>Modele her istekte gönderilen en fazla konuşma mesajı sayısı (sistem talimatı hariç).</summary>
+    public const int VarsayilanEnFazlaMesaj = 40;
+
     public const string VarsayilanSistemTalimati =
         "Nesne Tabanlı Programlama dersi için yardımsever bir ders asistanısın, Türkçe cevap ver.";
     public static readonly Uri VarsayilanAdres = new("http://localhost:11434/api/chat");
@@ -23,7 +26,7 @@ public sealed class ChatServisi
     // Geçmiş dışarıya kapalı: sadece bu sınıf ekler/siler (kapsülleme).
     private readonly List<Mesaj> gecmis = new();
 
-    public ChatServisi(HttpClient http, string model = VarsayilanModel, Uri? adres = null, TimeSpan? zamanAsimi = null, double? sicaklik = null, string? sistemTalimati = null)
+    public ChatServisi(HttpClient http, string model = VarsayilanModel, Uri? adres = null, TimeSpan? zamanAsimi = null, double? sicaklik = null, string? sistemTalimati = null, int enFazlaMesaj = VarsayilanEnFazlaMesaj)
     {
         this.http = http ?? throw new ArgumentNullException(nameof(http));
         this.model = model;
@@ -31,6 +34,7 @@ public sealed class ChatServisi
         this.zamanAsimi = zamanAsimi ?? TimeSpan.FromSeconds(120);
         this.sicaklik = sicaklik;
         SistemTalimati = sistemTalimati;
+        EnFazlaMesaj = enFazlaMesaj;
     }
 
     /// <summary>Kullanılan model. Konuşma sürerken değiştirilebilir; geçmiş korunur.</summary>
@@ -40,6 +44,38 @@ public sealed class ChatServisi
         set => model = string.IsNullOrWhiteSpace(value)
             ? throw new ArgumentException("Model adı boş olamaz.", nameof(value))
             : value;
+    }
+
+    private int enFazlaMesaj;
+
+    /// <summary>
+    /// Modele her istekte gönderilecek en fazla konuşma mesajı sayısı (sistem talimatı bunun dışındadır).
+    /// Sohbet uzadıkça istek büyümesin, cevaplar yavaşlamasın ve modelin bağlam sınırı aşılmasın diye
+    /// yalnızca en son mesajlar gönderilir. Tam geçmiş (<see cref="Gecmis"/>) silinmez.
+    /// </summary>
+    public int EnFazlaMesaj
+    {
+        get => enFazlaMesaj;
+        set => enFazlaMesaj = value >= 1
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "En az 1 mesaj gönderilmelidir.");
+    }
+
+    // Sistem talimatı + son N konuşma mesajı. Pencere yarım bir tur ile başlamasın diye baştaki
+    // "assistant" mesajı (sorusu pencerenin dışında kalmış cevap) atılır.
+    private Mesaj[] IstekMesajlari()
+    {
+        var sistem = gecmis.Count > 0 && gecmis[0].Rol == Roller.Sistem ? gecmis[0] : null;
+        var konusma = gecmis.Where(m => m.Rol != Roller.Sistem).ToList();
+
+        var baslangic = Math.Max(0, konusma.Count - enFazlaMesaj);
+        while (baslangic < konusma.Count - 1 && konusma[baslangic].Rol == Roller.Asistan)
+            baslangic++;
+
+        var sonuc = new List<Mesaj>();
+        if (sistem is not null) sonuc.Add(sistem);
+        sonuc.AddRange(konusma.Skip(baslangic));
+        return [.. sonuc];
     }
 
     /// <summary>Geçmişin salt-okunur görünümü.</summary>
@@ -121,7 +157,7 @@ public sealed class ChatServisi
 
         try
         {
-            var istek = new ChatIstegi { Model = model, Mesajlar = gecmis.ToArray(), Stream = ilerleme is not null };
+            var istek = new ChatIstegi { Model = model, Mesajlar = IstekMesajlari(), Stream = ilerleme is not null };
             if (sicaklik is double s)
                 istek.Secenekler = new ChatSecenekleri { Sicaklik = s };
 
