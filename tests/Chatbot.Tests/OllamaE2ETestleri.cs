@@ -26,6 +26,24 @@ public class OllamaE2ETestleri
     }
 
     [OllamaFact]
+    public async Task Akisli_cevap_birden_cok_parcada_gelir_ve_tam_cevaba_esittir()
+    {
+        if (OllamaFactAttribute.Zorunlu())
+            Assert.True(OllamaFactAttribute.OllamaAyakta(),
+                "OLLAMA_ZORUNLU=1 ama Ollama'ya http://localhost:11434 adresinden ulaşılamadı.");
+
+        using var http = new HttpClient();
+        var servis = new ChatServisi(http, zamanAsimi: TimeSpan.FromMinutes(5), sicaklik: 0);
+        var ilerleme = new ListeIlerleme();
+
+        var cevap = await servis.MesajGonderAkisliAsync("1'den 10'a kadar say.", ilerleme);
+
+        Assert.True(ilerleme.Parcalar.Count > 1, "Cevap tek parçada geldi; akış çalışmıyor.");
+        Assert.Equal(cevap, string.Concat(ilerleme.Parcalar));
+        Assert.Equal(2, servis.Gecmis.Count);
+    }
+
+    [OllamaFact]
     public async Task Baglam_korunur_ikinci_cevapta_isim_gecer()
     {
         if (OllamaFactAttribute.Zorunlu())
