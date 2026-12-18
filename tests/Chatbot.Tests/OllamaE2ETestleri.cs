@@ -1,4 +1,4 @@
-﻿using Chatbot.Core;
+using Chatbot.Core;
 
 namespace Chatbot.Tests;
 
@@ -33,7 +33,7 @@ public class OllamaE2ETestleri
                 "OLLAMA_ZORUNLU=1 ama Ollama'ya http://localhost:11434 adresinden ulaşılamadı.");
 
         using var http = new HttpClient();
-        var servis = new ChatServisi(http, zamanAsimi: TimeSpan.FromMinutes(5));
+        var servis = new ChatServisi(http, zamanAsimi: TimeSpan.FromMinutes(5), sicaklik: 0);
 
         await servis.MesajGonderAsync("Benim adım Cabir, sadece 'tamam' de");
         var cevap = await servis.MesajGonderAsync("Benim adım ne?");

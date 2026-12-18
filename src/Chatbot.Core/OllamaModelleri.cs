@@ -14,6 +14,11 @@ internal sealed class ChatIstegi
     // false: cevap parça parça değil, tek JSON olarak gelsin.
     [JsonPropertyName("stream")]
     public bool Stream { get; set; }
+
+    // null ise gönderilmez ve Ollama'nın varsayılanı kullanılır.
+    [JsonPropertyName("options")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ChatSecenekleri? Secenekler { get; set; }
 }
 
 /// <summary>Ollama /api/chat cevap gövdesi (stream=false).</summary>
@@ -21,4 +26,14 @@ internal sealed class ChatCevabi
 {
     [JsonPropertyName("message")]
     public Mesaj? Mesaj { get; set; }
+}
+
+/// <summary>Ollama üretim ayarları. Sıcaklık 0 ise cevaplar tekrarlanabilir olur (testler için).</summary>
+internal sealed class ChatSecenekleri
+{
+    [JsonPropertyName("temperature")]
+    public double Sicaklik { get; set; }
+
+    [JsonPropertyName("seed")]
+    public int Tohum { get; set; } = 42;
 }

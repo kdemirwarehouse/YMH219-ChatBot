@@ -15,16 +15,18 @@ public sealed class ChatServisi
     private readonly string model;
     private readonly Uri adres;
     private readonly TimeSpan zamanAsimi;
+    private readonly double? sicaklik;
 
     // Geçmiş dışarıya kapalı: sadece bu sınıf ekler/siler (kapsülleme).
     private readonly List<Mesaj> gecmis = new();
 
-    public ChatServisi(HttpClient http, string model = VarsayilanModel, Uri? adres = null, TimeSpan? zamanAsimi = null)
+    public ChatServisi(HttpClient http, string model = VarsayilanModel, Uri? adres = null, TimeSpan? zamanAsimi = null, double? sicaklik = null)
     {
         this.http = http ?? throw new ArgumentNullException(nameof(http));
         this.model = model;
         this.adres = adres ?? VarsayilanAdres;
         this.zamanAsimi = zamanAsimi ?? TimeSpan.FromSeconds(120);
+        this.sicaklik = sicaklik;
     }
 
     /// <summary>Geçmişin salt-okunur görünümü.</summary>
@@ -47,6 +49,8 @@ public sealed class ChatServisi
         try
         {
             var istek = new ChatIstegi { Model = model, Mesajlar = gecmis.ToArray(), Stream = false };
+            if (sicaklik is double s)
+                istek.Secenekler = new ChatSecenekleri { Sicaklik = s };
 
             using var cevap = await http.PostAsJsonAsync(adres, istek, zamanAsimiKaynagi.Token).ConfigureAwait(false);
 
