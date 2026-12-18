@@ -26,6 +26,7 @@ partial class AnaForm
         lblModel = new Label();
         cmbModel = new ComboBox();
         btnTalimat = new Button();
+        btnTemizle = new Button();
         pnlUst.SuspendLayout();
         SuspendLayout();
         //
@@ -77,6 +78,7 @@ partial class AnaForm
         pnlUst.Controls.Add(lblModel);
         pnlUst.Controls.Add(cmbModel);
         pnlUst.Controls.Add(btnTalimat);
+        pnlUst.Controls.Add(btnTemizle);
         //
         // lblModel
         //
@@ -99,6 +101,14 @@ partial class AnaForm
         btnTalimat.Text = "Sistem talimatı...";
         btnTalimat.UseVisualStyleBackColor = true;
         btnTalimat.Click += btnTalimat_Click;
+        //
+        // btnTemizle
+        //
+        btnTemizle.AutoSize = true;
+        btnTemizle.Name = "btnTemizle";
+        btnTemizle.Text = "Geçmişi temizle";
+        btnTemizle.UseVisualStyleBackColor = true;
+        btnTemizle.Click += btnTemizle_Click;
         //
         // AnaForm
         //
@@ -132,4 +142,5 @@ partial class AnaForm
     private Label lblModel = null!;
     private ComboBox cmbModel = null!;
     private Button btnTalimat = null!;
+    private Button btnTemizle = null!;
 }

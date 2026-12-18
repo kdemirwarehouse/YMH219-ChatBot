@@ -70,6 +70,19 @@ public partial class AnaForm : Form
         }
     }
 
+    private void btnTemizle_Click(object? sender, EventArgs e) => SohbetiTemizle();
+
+    // Servis geçmişi temizler (sistem talimatını korur); form sadece görünümü boşaltır.
+    private void SohbetiTemizle()
+    {
+        servis.GecmisiTemizle();
+        rtbSohbet.Clear();
+        DurumYaz(servis.SistemTalimati is null
+            ? "Geçmiş temizlendi."
+            : "Geçmiş temizlendi (sistem talimatı korundu).");
+        txtMesaj.Focus();
+    }
+
     private void DurumYaz(string metin) => lblDurum.Text = metin;
 
     // Enter gönderir, Shift+Enter alt satıra geçer.
@@ -90,6 +103,13 @@ public partial class AnaForm : Form
         if (metin.Length == 0 || mesgul)
             return;
 
+        // "/temizle" bir komuttur: modele gönderilmez, geçmişi temizler.
+        if (metin.Equals("/temizle", StringComparison.OrdinalIgnoreCase))
+        {
+            txtMesaj.Clear();
+            SohbetiTemizle();
+            return;
+        }
         MesgulYap(true);
         MesajEkle("Sen", metin, Color.RoyalBlue);
         txtMesaj.Clear();
@@ -129,6 +149,7 @@ public partial class AnaForm : Form
         txtMesaj.Enabled = !deger;
         cmbModel.Enabled = !deger;
         btnTalimat.Enabled = !deger;
+        btnTemizle.Enabled = !deger;
         lblDurum.Text = deger ? "Bot yazıyor..." : "";
         if (!deger)
             txtMesaj.Focus(); // Enabled=false odağı almıştı; geri ver
