@@ -13,6 +13,7 @@ Bilgisayarda yerel çalışan bir yapay zekâ modeline (Ollama) bağlanan, konu�
 - [Temel özellikler](#temel-özellikler)
 - [Proje yapısı](#proje-yapısı)
 - [Ekran görüntüleri](#ekran-görüntüleri)
+- [Sonuçlar](#sonuçlar)
 - [Bilinen sınırlamalar](#bilinen-sınırlamalar)
 
 ## Teknolojiler
@@ -123,6 +124,39 @@ Ollama kapalıyken anlaşılır bir uyarı gösterilir, uygulama çökmez; yazı
 
 ![Sistem talimatı ile değişen bot davranışı](docs/ekran-goruntuleri/03-sistem-talimati.png)
 
+## Sonuçlar
+
+Aşağıdaki sayılar gerçek koşulardan alındı (bu depodaki test ve CI çıktıları ile geliştirme bilgisayarında yapılan ölçümler).
+
+### Testler
+| Küme | Sayı | Sonuç | Süre |
+|---|---|---|---|
+| Verify (sahte HTTP, Ollama gerekmez) | 64 | 64 geçti | ~1 sn |
+| E2E (gerçek Ollama, `llama3.2:3b`) | 3 | 3 geçti | ~7 sn (CI), ~8-15 sn (yerel) |
+
+- Verify testleri şunları kapsar: bağlamın isteğe doğru gönderilmesi, sistem mesajının sırası ve temizlemede korunması, hata türlerinin (bağlantı, zaman aşımı, HTTP kodu, bozuk JSON) tek tip hataya çevrilmesi ve geçmişin bozulmaması, akışın parça parça okunması ve iptali, kayan bağlam penceresi, kaydet-yükle sonrası geçmişin aynı kalması, ayar dosyasının eksik/bozuk olması.
+- E2E testleri: tek mesaja cevap, akışın birden çok parçada gelmesi, ikinci cevapta ismin hatırlanması (bağlam).
+- Her PR'da GitHub Actions'ta `Verify` (Windows, tüm solution derlenir) ve `E2E` (Ubuntu, Ollama kurulur, model önbellekten gelir) işleri çalışır. E2E CI'da Ollama yoksa atlanmaz, **başarısız olur** (`OLLAMA_ZORUNLU=1`).
+
+### Kod kapsamı (`Chatbot.Core`, Verify testleriyle)
+| Satır | Dal |
+|---|---|
+| %96,7 | %88,1 |
+
+Kapsam her CI koşusunda `Verify` işinin özet sayfasına yazılır.
+
+### Hız (`llama3.2:3b`, tek soru, `temperature=0`, 6 çalıştırma)
+| Ortam | Cevap süresi (72 token) | İlk token'a kadar | Üretim hızı |
+|---|---|---|---|
+| Geliştirme bilgisayarı (Intel i7-13620H, NVIDIA RTX 4060 Laptop GPU), sıcak | ~0,9 sn | ~45 ms | ~86 token/sn |
+| Aynı bilgisayar, soğuk (model ilk yükleniyor) | ~1,3 sn | ~340 ms | ~82 token/sn |
+| GitHub Actions (CPU-only Linux), 3 E2E testi birlikte | 7 sn toplam | - | - |
+
+Çıkarım: model ekran kartı olmadan da (CI makinesinde) kullanılabilir sürede cevap veriyor; ekran kartıyla cevap neredeyse anında başlıyor. Akışlı gösterim sayesinde cevabın tamamı beklenmeden ilk kelimeler görünür.
+
+### Sürekli teslim
+- Her özellik ayrı dalda, ayrı commit'lerle, PR üzerinden birleştirildi; her PR'da iki zorunlu kontrol (`Verify`, `E2E`) yeşil.
+- Derleme: 0 uyarı, 0 hata (`TreatWarningsAsErrors`, analizörler açık).
 ## Bilinen sınırlamalar
 
 - **Çok eski mesajlar unutulur:** Modele her istekte yalnızca son 40 konuşma mesajı (ve sistem talimatı) gönderilir; sohbet uzasa da istek büyümez. Bunun bedeli, bu pencerenin dışına çıkan eski mesajların bot tarafından hatırlanmamasıdır (ekranda ve kayıt dosyasında yine durur). Eski mesajlar özetlenmez.
